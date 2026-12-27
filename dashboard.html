@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Forward Test · Myfxbook</title>
+<meta name="claude:search" content="Panel web para analizar el forward testing de cada estrategia a partir del historial de Myfxbook: número de trades, profit factor, win rate, drawdown, expectancy y curva de resultados. Incluye importación de datos, contraste con valores de backtest y guardado persistente entre sesiones. Similar a un dashboard de trading o tracker de estrategias.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--bd:#e3e6eb;--ac:#2563eb;--up:#16915a;--dn:#d33b3b;--in:#eef1f6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#181c24;--tx:#e7eaf0;--mut:#8b93a3;--bd:#272d38;--ac:#5b8def;--up:#3ec486;--dn:#f06565;--in:#212733;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1218;--card:#181c24;--tx:#e7eaf0;--mut:#8b93a3;--bd:#272d38;--ac:#5b8def;--up:#3ec486;--dn:#f06565;--in:#212733;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.badge{font-size:12px;color:var(--mut)}
+nav{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+nav button{background:var(--card);border:1px solid var(--bd);color:var(--tx);padding:7px 14px;border-radius:8px;cursor:pointer;font:inherit}
+nav button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.kpi{background:var(--in);border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:18px;margin-top:2px}.kpi span{font-size:12px;color:var(--mut)}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+input,select,textarea{width:100%;background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+button.p{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.s{background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+a.lk{color:var(--ac);word-break:break-all}
+.row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid var(--bd);text-align:right}th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:600;cursor:pointer}tbody tr.cl:hover{background:var(--in);cursor:pointer}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
+svg text{fill:var(--mut);font-size:10px}.note{font-size:12px;color:var(--mut);margin-top:6px}
+ol{padding-left:18px;margin:6px 0}ol li{margin:6px 0}td input{width:96px;text-align:right;padding:4px 6px}
+.hide{display:none}.mf{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:0 28px}.mr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--bd)}.mr span{color:var(--mut)}.mr b{font-weight:600;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>📈 Forward Test · Myfxbook</h1><div class="badge" id="status">Cargando…</div></div>
+  <div class="badge">Darwinex Zero · demo</div>
+</header>
+<nav id="tabs"></nav>
+
+<section id="v-conn">
+  <div class="row">
+    <div class="card">
+      <h2>1 · Conexión con Myfxbook</h2>
+      <label>Email de Myfxbook</label><input id="email" type="email" autocomplete="off">
+      <label>Contraseña</label><input id="pw" type="password" autocomplete="off">
+      <button class="p" id="mkLogin" style="margin-top:10px">Generar enlace de acceso</button>
+      <div id="loginOut" class="note"></div>
+      <label>Session (copia el valor «session» de la respuesta)</label><input id="sess" autocomplete="off">
+      <label>ID de la cuenta (Myfxbook → get-my-accounts)</label><input id="accid" autocomplete="off">
+      <button class="s" id="mkLinks" style="margin-top:10px">Generar enlaces de datos</button>
+      <div id="linksOut" class="note"></div>
+      <div class="note">La contraseña sólo se usa para construir el enlace en tu navegador; no se guarda.</div>
+    </div>
+    <div class="card">
+      <h2>2 · Importar datos</h2>
+      <ol class="note">
+        <li>Abre cada enlace generado a la izquierda (login, cuentas e historial) en otra pestaña.</li>
+        <li>La API de Myfxbook <b>sólo devuelve las últimas 50 transacciones</b>. Para el historial completo: en Myfxbook, pestaña Trading → History (con la columna Magic), selecciona la tabla, cópiala y pégala aquí.</li>
+        <li>Importa también el JSON de get-history: sirve para asociar cada magic number con el nombre de su estrategia.</li>
+      </ol>
+      <textarea id="paste" placeholder='{"error":false,"history":[…]}'></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="p" id="imp">Importar texto</button>
+        <label class="s" style="margin:0;cursor:pointer;color:var(--tx)">Subir archivo<input id="file" type="file" accept=".json,.csv,.txt" class="hide"></label>
+        <button class="s" id="wipe">Borrar todos los datos</button>
+      </div>
+      <div id="impOut" class="note"></div>
+      <h2 style="margin-top:16px">Agrupar estrategias por</h2>
+      <select id="mode"><option value="cm">Automático (magic number + nombre)</option><option value="co">Sólo comentario</option><option value="sym">Símbolo</option><option value="both">Símbolo + estrategia</option><option value="mg">Automático (igual que el primero)</option></select>
+      <label>Regex a quitar del comentario (opcional)</label><input id="rx" placeholder="\[.*?\]|\d+$"><label style="display:flex;gap:8px;align-items:center;color:var(--tx)"><input id="auto" type="checkbox" style="width:auto"> Limpiar comentarios automáticamente ([sl], [tp], from #…, to #…)</label><div class="note">Pestaña «Estrategias»: ahí puedes ver qué se ha detectado y fusionar nombres.</div><h2 style="margin-top:16px">Conciliación con Myfxbook (recomendado)</h2><div class="note" style="margin:0 0 4px">Copia estos datos de la pestaña Stats de Myfxbook para comprobar que la importación es completa.</div><label>Depósito / capital de referencia</label><input id="rDep" type="number" step="any" placeholder="100000"><label>Profit de la cuenta</label><input id="rPro" type="number" step="any" placeholder="-5941.79"><label>Nº de trades (Advanced Statistics)</label><input id="rTr" type="number" placeholder="177"><label>Costes (swap + comisión)</label><select id="costs"><option value="auto">Auto (el profit de Myfxbook ya es neto)</option><option value="on">Sumarlos al profit</option><option value="off">No sumarlos (el profit ya los incluye)</option></select>
+    </div>
+  </div>
+</section>
+
+<section id="v-sum" class="hide">
+  <div id="recon"></div><div class="grid" id="accK"></div>
+  <div class="card" style="margin-top:14px"><h2>Estrategias</h2><div class="tw" id="sumT"></div></div>
+  <div class="card"><h2>Curvas de resultado por estrategia</h2><div id="allChart"></div></div>
+</section>
+
+<section id="v-map" class="hide">
+  <div class="card"><h2>Estrategias detectadas</h2><div class="note" style="margin:0 0 10px">Cada fila es un identificador leído de Myfxbook. Escribe el mismo nombre en «Asignar a» para fusionar varias filas en una sola estrategia, o corrige un nombre.</div><div class="tw" id="mapT"></div></div>
+</section>
+
+<section id="v-det" class="hide">
+  <div class="card"><select id="selS"></select></div>
+  <div class="card"><h2>Advanced Statistics · Trades</h2><div id="mfx" class="mf"></div><div class="note">«≈»: Myfxbook no publica la fórmula exacta; es una estimación con la fórmula estándar.</div></div>
+  <div class="grid" id="detK"></div>
+  <div class="card" style="margin-top:14px"><h2>Gráficos</h2><div id="eqC"></div></div>
+  <div class="card"><h2>Historial de operaciones</h2><div class="tw" id="hist"></div></div>
+  <div class="row">
+    <div class="card"><h2>Resultado mensual</h2><div id="monC"></div></div>
+    <div class="card"><h2>Contraste con backtest</h2><div class="tw" id="btT"></div><div class="note">Introduce los valores de tu backtest; se guardan automáticamente.</div></div>
+  </div>
+</section>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let trades=[],cfg={mode:"cm",rx:"",email:"",accid:"",auto:true,alias:{},v:0,ref:{},costs:"auto"},bt={},tab="conn",sel=null,loaded=false;
+const store={db:null,base:""};
+const PAL=["#2563eb","#16915a","#d97706","#9333ea","#dc2626","#0891b2","#be185d","#65a30d","#475569","#ea580c"];
+
+/* ───────── persistencia (db por usuario + localStorage de respaldo) ───────── */
+const CH=300;let saveT=null;
+function queueSave(){clearTimeout(saveT);saveT=setTimeout(save,700)}
+async function save(){
+  const n=Math.ceil(trades.length/CH);
+  try{localStorage.setItem("fw_all",JSON.stringify({cfg,bt,trades}))}catch(e){}
+  if(!store.db){setStatus();return}
+  try{
+    for(let i=0;i<n;i++)await store.db.doc(store.base+"fw_t"+i).set({t:trades.slice(i*CH,(i+1)*CH)});
+    const old=(await store.db.doc(store.base+"fw_meta").get());const on=old.exists?(old.data().n||0):0;
+    await store.db.doc(store.base+"fw_meta").set({cfg,bt,n});
+    for(let i=n;i<on;i++)await store.db.doc(store.base+"fw_t"+i).delete();
+    setStatus("Guardado en tu cuenta · "+new Date().toLocaleTimeString("es-ES"));
+  }catch(e){setStatus("Guardado sólo en este navegador (error de cuenta)")}
+}
+function setStatus(t){$("status").textContent=t||(store.db?"Datos sincronizados con tu cuenta":"Datos guardados en este navegador")+" · "+trades.length+" operaciones"}
+async function loadAll(){
+  let got=false;
+  if(store.db){
+    try{
+      const m=await store.db.doc(store.base+"fw_meta").get();
+      if(m.exists){const d=m.data();cfg=Object.assign(cfg,d.cfg||{});bt=d.bt||{};trades=[];
+        for(let i=0;i<(d.n||0);i++){const s=await store.db.doc(store.base+"fw_t"+i).get();if(s.exists)trades=trades.concat(s.data().t||[])}got=true}
+    }catch(e){}
+  }
+  if(!got){try{const l=JSON.parse(localStorage.getItem("fw_all")||"null");if(l){cfg=Object.assign(cfg,l.cfg||{});bt=l.bt||{};trades=l.trades||[];got=true;if(store.db&&trades.length)queueSave()}}catch(e){}}
+  loaded=true;migrate();applyCfg();setStatus();go(trades.length&&tab==="conn"?"sum":tab);
+}
+(async()=>{
+  try{const db=await claude.use("db"),u=await claude.use("user");
+    if(db&&u){const id=await u.id();if(id){store.db=db;store.base="data/users/"+id+"/";}}}catch(e){}
+  loadAll();
+})();
+function loadAll_local_first(){try{const l=JSON.parse(localStorage.getItem("fw_all")||"null");if(l){cfg=Object.assign(cfg,l.cfg||{});bt=l.bt||{};trades=l.trades||[]}}catch(e){}migrate();applyCfg();setStatus();go(trades.length?"sum":"conn")}
+function applyCfg(){$("auto").checked=cfg.auto!==false;{const r=cfg.ref||{};$("rDep").value=r.deposit??"";$("rPro").value=r.profit??"";$("rTr").value=r.trades??"";$("costs").value=cfg.costs||"auto"}$("mode").value=cfg.mode||"cm";$("rx").value=cfg.rx||"";if(cfg.email)$("email").value=cfg.email;if(cfg.accid)$("accid").value=cfg.accid}
+
+/* ───────── pestañas ───────── */
+const TABS=[["conn","Conexión e importación"],["map","Estrategias"],["sum","Resumen"],["det","Detalle de estrategia"]];
+function go(t){tab=t;
+  $("tabs").innerHTML=TABS.map(([k,l])=>`<button class="${k===t?"on":""}" data-t="${k}">${l}</button>`).join("");
+  for(const [k] of TABS)$("v-"+k).classList.toggle("hide",k!==t);
+  if(t==="sum")renderSum();if(t==="det")renderDet();if(t==="map")renderMap();
+}
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(b)go(b.dataset.t)};
+
+/* ───────── conexión ───────── */
+$("mkLogin").onclick=()=>{
+  const e=$("email").value.trim(),p=$("pw").value;if(!e||!p){$("loginOut").textContent="Introduce email y contraseña.";return}
+  cfg.email=e;queueSave();
+  const u="https://www.myfxbook.com/api/login.json?email="+encodeURIComponent(e)+"&password="+encodeURIComponent(p);
+  $("loginOut").innerHTML='<a class="lk" target="_blank" rel="noopener" href="'+esc(u)+'">Abrir login en Myfxbook ↗</a> — copia el valor de «session».';
+};
+$("mkLinks").onclick=()=>{
+  const s=$("sess").value.trim(),id=$("accid").value.trim(),B="https://www.myfxbook.com/api/";
+  if(!s){$("linksOut").textContent="Pega primero el session.";return}
+  const L=[["Mis cuentas (para ver el ID)",B+"get-my-accounts.json?session="+encodeURIComponent(s)]];
+  if(id){cfg.accid=id;queueSave();L.push(["Historial de operaciones",B+"get-history.json?session="+encodeURIComponent(s)+"&id="+encodeURIComponent(id)])}
+  $("linksOut").innerHTML=L.map(([n,u])=>'<div><a class="lk" target="_blank" rel="noopener" href="'+esc(u)+'">'+n+" ↗</a></div>").join("");
+};
+$("mode").onchange=()=>{cfg.mode=$("mode").value;queueSave()};
+$("rx").onchange=()=>{cfg.rx=$("rx").value;queueSave()};
+$("auto").onchange=()=>{cfg.auto=$("auto").checked;queueSave()};
+function refChange(){cfg.ref={deposit:$("rDep").value,profit:$("rPro").value,trades:$("rTr").value};cfg.costs=$("costs").value;recalc();queueSave();go(tab)}
+["rDep","rPro","rTr","costs"].forEach(i=>$(i).onchange=refChange);
+
+/* ───────── importación ───────── */
+const num=v=>{const x=parseFloat(String(v).replace(/[\s,](?=\d{3}\b)/g,"").replace(",","."));return isFinite(x)?x:0};
+function pdate(s){if(!s)return NaN;let m=String(s).match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\s+(\d{1,2}):(\d{2})/);
+  if(m){const a=+m[1],b=+m[2],dm=a>12;return Date.UTC(+m[3],(dm?b:a)-1,dm?a:b,+m[4],+m[5])}
+  m=String(s).match(/(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})[ T](\d{1,2}):(\d{2})/);if(m)return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);
+  const t=Date.parse(s);return isFinite(t)?t:NaN}
+function fromJson(j){
+  const arr=Array.isArray(j)?j:(j.history||[]);
+  if(j&&j.error===true)throw new Error(j.message||"Respuesta de error de Myfxbook");
+  ingest.keys=Object.keys(arr[0]||{}).join(", ");ingest.nocm=false;ingest.src="json";return arr.map(r=>{const a=String(r.action||"").toLowerCase();
+    return{o:pdate(r.openTime),c:pdate(r.closeTime),s:String(r.symbol||""),a:a.startsWith("buy")?1:a.startsWith("sell")?-1:0,
+      l:num(r.sizing&&typeof r.sizing==="object"?r.sizing.value:r.sizing),p:num(r.pips),
+      pr:num(r.profit),w:num(r.interest)+num(r.commission),n:num(r.profit),ci:num(r.commission),iy:num(r.interest),op:num(r.openPrice),cp:num(r.closePrice),m:String(r.comment==null?"":r.comment),g:(r.magic??r.magicNumber??r.magic_number??""),ar:String(r.action||"")}})}
+function csvRows(t){const rows=[];let r=[],f="",q=false;const d=(t.split("\n")[0].split(";").length>t.split("\n")[0].split(",").length)?";":",";
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;else if(ch===d){r.push(f);f=""}
+    else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";if(r.length>1||r[0])rows.push(r);r=[]}
+    else f+=ch}
+  if(f||r.length){r.push(f);rows.push(r)}return rows}
+function fromCsv(t){
+  const R=csvRows(t);if(R.length<2)throw new Error("CSV vacío");
+  const H=R[0].map(h=>h.trim().toLowerCase()),ix=(...k)=>H.findIndex(h=>k.some(x=>h.includes(x)));
+  const iO=ix("open date","open time"),iC=ix("close date","close time"),iS=ix("symbol"),iA=ix("action","type"),iL=ix("lots","units","size","volume"),
+    iP=ix("pips"),iG=ix("magic"),iT=ix("ticket"),iN=ix("net profit","profit"),iM=ix("comment"),iW=ix("swap","interest"),iK=ix("commission");
+  if(iO<0||iC<0||iS<0)throw new Error("No reconozco las columnas del CSV");ingest.keys=H.join(", ");ingest.nocm=iM<0;ingest.src="csv";
+  return R.slice(1).map(r=>{const a=String(r[iA]||"").toLowerCase();
+    return{o:pdate(r[iO]),c:pdate(r[iC]),s:r[iS]||"",a:a.startsWith("buy")?1:a.startsWith("sell")?-1:0,l:iL>=0?num(r[iL]):0,
+      p:iP>=0?num(r[iP]):0,pr:iN>=0?num(r[iN]):0,w:(iW>=0?num(r[iW]):0)+(iK>=0?num(r[iK]):0),n:iN>=0?num(r[iN]):0,m:iM>=0?String(r[iM]||""):"",g:iG>=0?String(r[iG]||""):"",tk:iT>=0?String(r[iT]||""):"",ar:String(r[iA]||"")}})}
+function fromTable(t){
+  const R=/(\d{6,})\s+(\d+)\s+(\d{1,2}[.\/]\d{1,2}[.\/]\d{4}\s+\d{1,2}:\d{2})\s+(\d{1,2}[.\/]\d{1,2}[.\/]\d{4}\s+\d{1,2}:\d{2})\s+([A-Za-z0-9._#-]+)\s+(Buy|Sell)\s+([\d,.]+)\s+([\d,.]+)\s+(-?[\d,.]+)\s+(-?[\d,.]+)/gi,out=[];let m;
+  while((m=R.exec(t)))out.push({o:pdate(m[3]),c:pdate(m[4]),s:m[5],a:/^b/i.test(m[6])?1:-1,l:1,p:num(m[9]),pr:num(m[10]),w:0,n:num(m[10]),op:num(m[7]),cp:num(m[8]),m:"",g:m[2],tk:m[1],ar:m[6]});
+  ingest.keys="tabla de Myfxbook (ticket, magic, fechas, símbolo, precios, pips, profit)";ingest.nocm=false;ingest.src="table";
+  if(!out.length)throw new Error("No reconozco filas de la tabla");return out}
+function ingest(text){
+  let list;const t=text.trim();
+  try{list=t[0]==="{"||t[0]==="["?fromJson(JSON.parse(t)):(/^\s*\d{6,}\s+\d+\s+\d{1,2}[.\/]/m.test(t)?fromTable(t):fromCsv(t))}catch(e){$("impOut").innerHTML='<span class="dn">'+esc(e.message)+"</span>";return}
+  const rawN=list.length,bad=list.filter(x=>!(x.a!==0&&x.s&&isFinite(x.c))),why={};bad.forEach(x=>{const k=(x.a!==0&&!isFinite(x.c))?"fecha de cierre ilegible":(x.ar||"sin acción");why[k]=(why[k]||0)+1});
+  list=list.filter(x=>x.a!==0&&x.s&&isFinite(x.c));list.forEach(x=>delete x.ar);
+  const key=x=>[x.s,x.a,Math.round(x.pr*100)].join("|"),seen=new Map(),used={};for(const t of trades){const k=key(t);if(!seen.has(k))seen.set(k,[]);seen.get(k).push(t)}let add=0,upd=0;const hadBefore=trades.length,maxOld=trades.reduce((s,t)=>Math.max(s,t.c),-Infinity),minNew=list.reduce((s,t)=>Math.min(s,t.c),Infinity);
+  for(const x of list){const k=key(x),i=used[k]=(used[k]||0)+1,e=(seen.get(k)||[])[i-1];if(!e){trades.push(x);add++}else{let u=false;if(x.m&&!e.m){e.m=x.m;u=true}if(x.g!==""&&x.g!=null&&(e.g===""||e.g==null)){e.g=x.g;u=true}for(const f of ["ci","iy","op","cp"])if(x[f]!=null&&(e[f]==null||(e[f]===0&&x[f]!==0))){e[f]=x[f];u=true}if(x.tk&&!e.tk){e.tk=x.tk;e.o=x.o;e.c=x.c;u=true}if(u)upd++}}
+  const gapW=ingest.src==="json"&&hadBefore>0&&list.length-add===0&&minNew>maxOld?'<br><span class="dn">Aviso: este JSON no solapa con lo guardado y la API sólo da las últimas 50 transacciones: pueden faltar operaciones entre el '+fd(maxOld)+' y el '+fd(minNew)+'. Pega la tabla de Myfxbook para completarlas.</span>':"";
+  cfg.mname=cfg.mname||{};for(const t of trades)if(t.g!==""&&t.g!=null&&t.m){const c=clean(t.m);if(c)cfg.mname[t.g]=c}
+  trades.sort((a,b)=>a.c-b.c);recalc();
+  $("impOut").innerHTML=`<span class="up">${add} operaciones nuevas</span> de ${rawN} registros leídos (${list.length-add-upd} ya existían${upd?", "+upd+" completadas con comentario/magic":""}). Total: ${trades.length}.`+(bad.length?"<br>Descartadas "+bad.length+" filas que no son operaciones ("+Object.entries(why).map(([k,v])=>esc(k)+": "+v).join(", ")+").":"")+gapW+(ingest.nocm?'<br><span class="dn">Este CSV no trae columna de comentario: no se pueden separar estrategias. Importa el JSON de get-history.</span>':"")+(ingest.keys?'<br>Campos leídos: <code>'+esc(ingest.keys)+"</code>":"");
+  $("paste").value="";queueSave();setStatus();if(add||upd)go("map")}
+$("imp").onclick=()=>ingest($("paste").value);
+$("file").onchange=async e=>{const f=e.target.files[0];if(f)ingest(await f.text());e.target.value=""};
+$("wipe").onclick=()=>{if($("wipe").dataset.c!=="1"){$("wipe").dataset.c="1";$("wipe").textContent="Pulsa otra vez para confirmar";setTimeout(()=>{$("wipe").dataset.c="";$("wipe").textContent="Borrar todos los datos"},4000);return}
+  trades=[];bt={};$("wipe").dataset.c="";$("wipe").textContent="Borrar todos los datos";queueSave();setStatus();$("impOut").textContent="Datos borrados."};
+
+/* ───────── métricas ───────── */
+function skeyOld(t){let c=t.m||"";if(cfg.rx){try{c=c.replace(new RegExp(cfg.rx,"g"),"")}catch(e){}}c=c.trim()||"(sin comentario)";
+  return cfg.mode==="sym"?t.s:cfg.mode==="both"?t.s+" · "+c:c}
+function clean(c){c=String(c||"");if(cfg.auto!==false)c=c.replace(/\[(sl|tp|so)[^\]]*\]/ig,"").replace(/\b(from|to)\s*#\d+/ig,"");
+  if(cfg.rx){try{c=c.replace(new RegExp(cfg.rx,"g"),"")}catch(e){}}return c.trim()}
+function rawKeyOld(t){const c=clean(t.m)||"(sin comentario)";
+  if(cfg.mode==="sym")return t.s;if(cfg.mode==="both")return t.s+" · "+c;
+  if(cfg.mode==="mg"&&t.g!==""&&t.g!=null)return "magic "+t.g;return c}
+function rawKey(t){const c=clean(t.m),hg=t.g!==""&&t.g!=null;if(cfg.mode==="sym")return t.s;
+  const nm=cfg.mode==="co"?(c||"(sin comentario)"):(hg?((cfg.mname||{})[t.g]||"Magic "+t.g):(c||"(sin comentario)"));
+  return cfg.mode==="both"?t.s+" · "+nm:nm}
+function skey(t){const k=rawKey(t);return(cfg.alias&&cfg.alias[k])||k}
+function groups(){const g={};for(const t of trades)(g[skey(t)]=g[skey(t)]||[]).push(t);return g}
+function ddCurve(a){let e=0,pk=0;const eq=[],dd=[];for(const t of a){e+=t.n;pk=Math.max(pk,e);eq.push(e);dd.push(pk-e)}return{eq,dd}}
+function metricsOld(a){
+  const n=a.length;if(!n)return null;const net=a.map(t=>t.n),w=net.filter(x=>x>0),l=net.filter(x=>x<0);
+  const gw=w.reduce((s,x)=>s+x,0),gl=Math.abs(l.reduce((s,x)=>s+x,0)),tot=net.reduce((s,x)=>s+x,0),{eq,dd}=ddCurve(a),mdd=Math.max(0,...dd);
+  let mc=0,cu=0;for(const x of net){cu=x<0?cu+1:0;mc=Math.max(mc,cu)}
+  const first=a[0].c,last=a[n-1].c,wk=Math.max((last-first)/6048e5,1/7);
+  const day={};for(const t of a){const k=Math.floor(t.c/864e5);day[k]=(day[k]||0)+t.n}
+  const dv=Object.values(day),mu=dv.reduce((s,x)=>s+x,0)/dv.length,sd=Math.sqrt(dv.reduce((s,x)=>s+(x-mu)**2,0)/(dv.length||1));
+  const aw=w.length?gw/w.length:0,al=l.length?-gl/l.length:0,dur=a.reduce((s,t)=>s+(t.c-t.o),0)/n/36e5;
+  return{n,tot,wr:w.length/n*100,pf:gl>0?gw/gl:(gw>0?Infinity:NaN),ex:tot/n,aw,al,po:al?aw/Math.abs(al):NaN,mdd,rf:mdd>0?tot/mdd:NaN,
+    best:Math.max(...net),worst:Math.min(...net),mc,pips:a.reduce((s,t)=>s+t.p,0),dur:isFinite(dur)?dur:NaN,
+    lg:a.filter(t=>t.a>0).length,sh:a.filter(t=>t.a<0).length,tw:n/wk,sh2:dv.length>2&&sd>0?mu/sd*Math.sqrt(252):NaN,first,last,eq,dd}}
+const span={s:0,e:0},DAY=864e5,sum=a=>a.reduce((s,x)=>s+x,0);
+function setSpan(){let s=Infinity,e=-Infinity;for(const t of trades){s=Math.min(s,isFinite(t.o)?t.o:t.c);e=Math.max(e,t.c)}span.s=s;span.e=e}
+function refv(k){const v=(cfg.ref||{})[k];return v===""||v==null||!isFinite(+v)?null:+v}
+function recalc(){let c=cfg.costs||"auto";const P=refv("profit");
+  if(c==="auto"){c="off";if(false&&P!=null&&trades.length){const a=sum(trades.map(t=>t.pr||0)),b=sum(trades.map(t=>(t.pr||0)+(t.w||0)));if(Math.abs(b-P)<Math.abs(a-P))c="on"}}
+  recalc.mode=c;for(const t of trades)t.n=(t.pr||0)+(c==="on"?(t.w||0):0)}
+function migrate(){if(cfg.v!==2){trades=[];cfg.v=2;queueSave()}recalc()}
+function recon(){const el=$("recon"),T=refv("trades"),P=refv("profit"),tot=sum(trades.map(t=>t.n)),rows=[];
+  if(T!=null)rows.push(["Nº de trades",trades.length,T,trades.length===T]);
+  if(P!=null)rows.push(["Beneficio neto",f2(tot),f2(P),Math.abs(tot-P)<=Math.max(50,Math.abs(P)*.01)]);
+  el.innerHTML=rows.length?'<div class="card"><h2>Conciliación con Myfxbook</h2><table><thead><tr><th>Dato</th><th>Importado</th><th>Myfxbook</th><th></th></tr></thead><tbody>'+rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3]?"up":"dn"}">${r[3]?"✔ coincide":"✘ no coincide"}</td></tr>`).join("")+'</tbody></table><div class="note">Swap y comisión sumados aparte: '+(recalc.mode==="on"?"sí":"no")+(rows.some(r=>!r[3])?" · Si no coincide, el JSON importado está incompleto: pégalo entero otra vez (no duplica).":"")+"</div></div>":""}
+function metrics(a){
+  const n=a.length;if(!n)return null;
+  const net=a.map(t=>t.n),w=net.filter(x=>x>0),l=net.filter(x=>x<0),gw=sum(w),gl=Math.abs(sum(l)),tot=sum(net),cap=refv("deposit")||0,mu=tot/n;
+  let e=0,pk=0,pkT=span.s,mdd=0,mddp=0,uw=0,cl=0,mc=0,cw=0,mcw=0,cls=0,mls=0;const eq=[],dd=[];
+  for(const t of a){e+=t.n;eq.push(e);if(e>=pk){uw=Math.max(uw,t.c-pkT);pk=e;pkT=t.c}
+    const d=pk-e;dd.push(d);mdd=Math.max(mdd,d);if(cap)mddp=Math.max(mddp,d/(cap+pk)*100);
+    if(t.n<0){cl++;cw=0;cls+=t.n;mc=Math.max(mc,cl);mls=Math.min(mls,cls)}else if(t.n>0){cw++;cl=0;cls=0;mcw=Math.max(mcw,cw)}}
+  const cur=dd[n-1],curUw=(span.e-pkT)/DAY;uw=Math.max(uw,span.e-pkT)/DAY;
+  const first=a[0].c,last=a[n-1].c,wk=Math.max((span.e-span.s)/6048e5,1/7),day={},mo={};
+  for(const t of a){const k=Math.floor(t.c/DAY),q=new Date(t.c).toISOString().slice(0,7);day[k]=(day[k]||0)+t.n;mo[q]=(mo[q]||0)+t.n}
+  const dv=Object.values(day),dm=sum(dv)/dv.length,dsd=Math.sqrt(sum(dv.map(x=>(x-dm)**2))/dv.length),mv=Object.values(mo);
+  const aw=w.length?gw/w.length:0,al=l.length?-gl/l.length:0,dur=sum(a.map(t=>t.c-t.o))/n/36e5;
+  return{n,tot,ret:cap?tot/cap*100:NaN,wr:w.length/n*100,pf:gl>0?gw/gl:(gw>0?Infinity:NaN),ex:mu,aw,al,po:al?aw/Math.abs(al):NaN,
+    mdd,mddp:cap?mddp:NaN,curdd:cur,curp:cap?cur/(cap+pk)*100:NaN,rf:mdd>0?tot/mdd:NaN,uw,curUw,sd:Math.sqrt(sum(net.map(x=>(x-mu)**2))/n),
+    best:Math.max(...net),worst:Math.min(...net),mc,mcw,cl,cw,mls,pips:sum(a.map(t=>t.p||0)),dur:isFinite(dur)?dur:NaN,
+    lg:a.filter(t=>t.a>0).length,sh:a.filter(t=>t.a<0).length,tw:n/wk,sh2:dv.length>2&&dsd>0?dm/dsd*Math.sqrt(252):NaN,
+    mpos:mv.filter(x=>x>0).length/mv.length*100,first,last,eq,dd}}
+function kpis(m){const pc=v=>isFinite(v)?f2(v)+"%":"–";
+  const S=[["Rendimiento",[["Trades",m.n],["Beneficio neto",f2(m.tot),cs(m.tot)],["Retorno s/ capital",pc(m.ret),cs(m.ret)],["Win rate",pc(m.wr)],["Profit factor",f2(m.pf)],["Expectancy",f2(m.ex),cs(m.ex)],["Payoff",f2(m.po)],["Avg win",f2(m.aw),"up"],["Avg loss",f2(m.al),"dn"],["Sharpe diario",f2(m.sh2)],["Meses positivos",pc(m.mpos)]]],
+  ["Riesgo y drawdown",[["Max DD",f2(m.mdd),"dn"],["Max DD % capital",pc(m.mddp)],["DD actual",f2(m.curdd),m.curdd>0?"dn":""],["DD actual % capital",pc(m.curp)],["Recovery factor",f2(m.rf)],["Máx. días bajo agua",f2(m.uw)],["Días bajo agua ahora",f2(m.curUw)],["Peor trade",f2(m.worst),"dn"],["Desv. típica / trade",f2(m.sd)]]],
+  ["Rachas",[["Pérdidas seguidas máx.",m.mc],["Racha perdedora actual",m.cl,m.cl>0?"dn":""],["Pérdida máx. en una racha",f2(m.mls),"dn"],["Ganancias seguidas máx.",m.mcw],["Racha ganadora actual",m.cw,m.cw>0?"up":""]]],
+  ["Operativa",[["Trades/semana",f2(m.tw)],["Duración media (h)",f2(m.dur)],["Longs / Shorts",m.lg+" / "+m.sh],["Pips netos",f2(m.pips)],["Mejor trade",f2(m.best),"up"],["Primer trade",fd(m.first)],["Último trade",fd(m.last)]]]];
+  return S.map(([h,a])=>`<h2 style="grid-column:1/-1;margin:10px 0 0">${h}</h2>`+a.map(([k,v,c])=>`<div class="kpi"><span>${k}</span><b class="${c||""}">${v}</b></div>`).join("")).join("")}
+const f2=v=>v==null||!isFinite(v)?(v===Infinity?"∞":"–"):v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fd=t=>isFinite(t)?new Date(t).toISOString().slice(0,10):"–";
+const cs=v=>v>0?"up":v<0?"dn":"";
+
+/* ───────── gráficos SVG ───────── */
+function lineChart(series,{h=240,area=null,xl=["",""]}={}){
+  const W=820,P={l:52,r:10,t:8,b:20};let all=series.flatMap(s=>s.y);if(!all.length)return"";
+  let mn=Math.min(0,...all),mx=Math.max(0,...all);if(mx===mn)mx=mn+1;const N=Math.max(...series.map(s=>s.y.length));
+  const X=i=>P.l+(N>1?i/(N-1):0)*(W-P.l-P.r),Y=v=>P.t+(1-(v-mn)/(mx-mn))*(h-P.t-P.b);
+  let s=`<svg viewBox="0 0 ${W} ${h}" width="100%" role="img">`;
+  for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,y=Y(v);s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--bd)"/><text x="${P.l-6}" y="${y+3}" text-anchor="end">${Math.round(v).toLocaleString("es-ES")}</text>`}
+  s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mut)" stroke-dasharray="3 3"/>`;
+  if(area){const pts=area.map((v,i)=>X(i)+","+Y(v)).join(" ");s+=`<polygon points="${X(0)},${Y(0)} ${pts} ${X(area.length-1)},${Y(0)}" fill="var(--dn)" opacity=".18"/>`}
+  series.forEach((q,i)=>{s+=`<polyline fill="none" stroke="${q.c||PAL[i%PAL.length]}" stroke-width="1.8" points="${q.y.map((v,j)=>X(j)+","+Y(v)).join(" ")}"/>`});
+  s+=`<text x="${P.l}" y="${h-4}">${esc(xl[0])}</text><text x="${W-P.r}" y="${h-4}" text-anchor="end">${esc(xl[1])}</text></svg>`;return s}
+function barChart(labels,vals,h=220){
+  const W=820,P={l:52,r:10,t:8,b:22};let mn=Math.min(0,...vals),mx=Math.max(0,...vals);if(mx===mn)mx=mn+1;
+  const bw=(W-P.l-P.r)/vals.length,Y=v=>P.t+(1-(v-mn)/(mx-mn))*(h-P.t-P.b);let s=`<svg viewBox="0 0 ${W} ${h}" width="100%">`;
+  for(let k=0;k<=3;k++){const v=mn+(mx-mn)*k/3,y=Y(v);s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" stroke="var(--bd)"/><text x="${P.l-6}" y="${y+3}" text-anchor="end">${Math.round(v)}</text>`}
+  vals.forEach((v,i)=>{const x=P.l+i*bw+bw*.15,y1=Y(Math.max(v,0)),y2=Y(Math.min(v,0));
+    s+=`<rect x="${x}" y="${y1}" width="${bw*.7}" height="${Math.max(1,y2-y1)}" fill="${v>=0?"var(--up)":"var(--dn)"}"/>`;
+    if(vals.length<=24||i%Math.ceil(vals.length/12)===0)s+=`<text x="${x+bw*.35}" y="${h-6}" text-anchor="middle">${esc(labels[i].slice(2))}</text>`});
+  return s+"</svg>"}
+
+/* ───────── vistas ───────── */
+function renderSum(){
+  setSpan();recon();const g=groups(),names=Object.keys(g),A=metrics(trades);
+  if(!A){$("accK").innerHTML="";$("sumT").innerHTML='<div class="mut">Sin datos todavía. Importa tu historial en la primera pestaña.</div>';$("allChart").innerHTML="";return}
+  $("accK").innerHTML=[["Trades",A.n],["Beneficio neto",f2(A.tot),cs(A.tot)],["Win rate",f2(A.wr)+"%"],["Profit factor",f2(A.pf)],["Max DD",f2(A.mdd),"dn"],["Max DD % capital",isFinite(A.mddp)?f2(A.mddp)+"%":"–"],["Pérdidas seguidas máx.",A.mc],["Racha perdedora actual",A.cl,A.cl>0?"dn":""],["Estrategias",names.length]]
+    .map(([k,v,c])=>`<div class="kpi"><span>${k}</span><b class="${c||""}">${v}</b></div>`).join("");
+  const M={};names.forEach(n=>M[n]=metrics(g[n]));
+  const cols=[["n","Trades"],["tot","Neto"],["wr","Win %"],["pf","PF"],["ex","Expectancy"],["mdd","Max DD"],["mddp","DD % cap."],["curdd","DD actual"],["mc","Pérd. seg. máx"],["cl","Racha actual"],["uw","Días bajo agua"],["tw","Trades/sem"],["first","Primer"],["last","Último"]];
+  let sort=renderSum.s||"tot",dir=renderSum.d||-1;
+  names.sort((a,b)=>(M[a][sort]-M[b][sort])*dir);
+  $("sumT").innerHTML="<table><thead><tr><th>Estrategia</th>"+cols.map(([k,l])=>`<th data-k="${k}">${l}${k===sort?(dir>0?" ▲":" ▼"):""}</th>`).join("")+"</tr></thead><tbody>"+
+    names.map(n=>{const m=M[n];return`<tr class="cl" data-n="${esc(n)}"><td>${esc(n)}</td>`+cols.map(([k])=>{const v=m[k];
+      return`<td class="${k==="tot"||k==="ex"?cs(v):""}">${k==="first"||k==="last"?fd(v):["n","mc","cl"].includes(k)?v:["wr","mddp"].includes(k)?(isFinite(v)?f2(v)+"%":"–"):f2(v)}</td>`}).join("")+"</tr>"}).join("")+"</tbody></table>";
+  $("sumT").querySelector("thead").onclick=e=>{const k=e.target.dataset.k;if(!k)return;renderSum.d=renderSum.s===k?-(renderSum.d||-1):-1;renderSum.s=k;renderSum()};
+  $("sumT").querySelector("tbody").onclick=e=>{const r=e.target.closest("tr");if(r){sel=r.dataset.n;go("det")}};
+  $("allChart").innerHTML=lineChart(names.slice(0,10).map(n=>({y:M[n].eq})),{h:260,xl:["Nº de trade → (cada curva desde su primer trade)",""]})+
+    '<div class="note">'+names.slice(0,10).map((n,i)=>`<span style="color:${PAL[i]}">■</span> ${esc(n)}`).join(" &nbsp; ")+"</div>";
+}
+function renderMap(){
+  const g={};for(const t of trades){const k=rawKey(t),o=g[k]=g[k]||{n:0,tot:0,sy:new Set(),cm:new Set()};o.n++;o.tot+=t.n;o.sy.add(t.s);if(o.cm.size<4)o.cm.add(t.m||"∅")}
+  const ks=Object.keys(g).sort((a,b)=>g[b].n-g[a].n);
+  if(!ks.length){$("mapT").innerHTML='<div class="mut">Sin datos todavía.</div>';return}
+  const final=new Set(trades.map(skey));
+  $("mapT").innerHTML="<table><thead><tr><th>Detectado</th><th>Trades</th><th>Neto</th><th>Símbolos</th><th>Comentarios originales</th><th>Asignar a</th></tr></thead><tbody>"+
+    ks.map(k=>{const o=g[k];return`<tr><td>${esc(k)}</td><td>${o.n}</td><td class="${cs(o.tot)}">${f2(o.tot)}</td><td>${esc([...o.sy].slice(0,3).join(", "))}</td><td class="mut" style="text-align:left">${esc([...o.cm].join(" | "))}</td><td><input style="width:170px;text-align:left" data-k="${esc(k)}" placeholder="${esc(k)}" value="${esc((cfg.alias||{})[k]||"")}"></td></tr>`}).join("")+"</tbody></table><div class=\"note\">"+ks.length+" identificadores → "+final.size+" estrategias.</div>";
+  $("mapT").querySelectorAll("input").forEach(i=>i.onchange=()=>{cfg.alias=cfg.alias||{};const v=i.value.trim();if(v&&v!==i.dataset.k)cfg.alias[i.dataset.k]=v;else delete cfg.alias[i.dataset.k];queueSave();renderMap()});
+}
+const eur=v=>isFinite(v)?(v<0?"-":"")+"€"+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"–";
+const pad=n=>String(n).padStart(2,"0"),fdt=t=>{const d=new Date(t);return pad(d.getUTCMonth()+1)+"."+pad(d.getUTCDate())+"."+d.getUTCFullYear()+" "+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes())},
+  fdm=t=>new Date(t).toLocaleDateString("en-US",{month:"short",day:"2-digit",timeZone:"UTC"});
+function fdur(h){if(!isFinite(h))return"–";if(h>=24)return Math.floor(h/24)+"d"+(h%24>=1?" "+Math.floor(h%24)+"h":"");const H=Math.floor(h);return H+"h "+pad(Math.round((h-H)*60))+"m"}
+function erf(x){const s=x<0?-1:1;x=Math.abs(x);const t=1/(1+.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))}
+function mfxPanel(a,m){
+  const n=a.length,W=a.filter(t=>t.n>0),L=a.filter(t=>t.n<0),av=(r,f)=>r.length?sum(r.map(f))/r.length:0;
+  const lg=a.filter(t=>t.a>0),sh=a.filter(t=>t.a<0),lw=lg.filter(t=>t.n>0).length,sw=sh.filter(t=>t.n>0).length;
+  const pick=(f,max)=>a.reduce((x,t)=>(max?f(t)>f(x):f(t)<f(x))?t:x,a[0]),bt=pick(t=>t.n,1),wt=pick(t=>t.n,0),bp=pick(t=>t.p||0,1),wp=pick(t=>t.p||0,0);
+  const sdS=n>1?m.sd*Math.sqrt(n/(n-1)):NaN,cc=a.filter(t=>t.ci!=null);
+  let R=0,pv=0,Wn=0,Ln=0;for(const t of a){const s=t.n>0?1:t.n<0?-1:0;if(!s)continue;s>0?Wn++:Ln++;if(s!==pv)R++;pv=s}
+  const N=Wn+Ln,den=Math.sqrt((2*Wn*Ln*(2*Wn*Ln-N))/(N-1)),z=N>2&&den>0?(N*(R-.5)-2*Wn*Ln)/den:NaN;
+  const cap=refv("deposit");let bal=cap||0,s1=0,l1=0,k=0;if(cap){for(const t of a){if(bal<=0)break;const h=t.n/bal;s1+=h;l1+=Math.log(1+h);k++;bal+=t.n}}
+  const r=(q,v)=>`<div class="mr"><span>${q}</span><b>${v}</b></div>`,pc=v=>isFinite(v)?f2(v)+"%":"–";
+  const c1=r("Trades",n)+r("Profitability",`<span style="display:flex;height:12px;width:110px"><i style="width:${m.wr}%;background:var(--up)"></i><i style="flex:1;background:var(--dn)"></i></span>`)+r("Pips",f2(m.pips))+
+    r("Average Win",f2(av(W,t=>t.p||0))+" pips / "+eur(m.aw))+r("Average Loss",f2(av(L,t=>t.p||0))+" pips / "+eur(m.al))+r("Lots",f2(sum(a.map(t=>t.l||0))))+
+    r("Commissions",cc.length?eur(sum(cc.map(t=>t.ci)))+(cc.length<n?" *":""):"–");
+  const c2=r("Longs Won",`(${lw}/${lg.length}) ${lg.length?Math.round(lw/lg.length*100):0}%`)+r("Shorts Won",`(${sw}/${sh.length}) ${sh.length?Math.round(sw/sh.length*100):0}%`)+
+    r("Best Trade (€)",`(${fdm(bt.c)}) ${eur(bt.n)}`)+r("Worst Trade (€)",`(${fdm(wt.c)}) ${eur(wt.n)}`)+r("Best Trade (Pips)",`(${fdm(bp.c)}) ${f2(bp.p||0)}`)+r("Worst Trade (Pips)",`(${fdm(wp.c)}) ${f2(wp.p||0)}`)+r("Avg. Trade Length",fdur(m.dur));
+  const c3=r("Profit Factor",f2(m.pf))+r("Standard Deviation",eur(sdS))+r("Sharpe Ratio ≈",isFinite(sdS)&&sdS>0?f2(m.ex/sdS):"–")+
+    r("Z-Score (Probability) ≈",isFinite(z)?f2(z)+" ("+f2(erf(Math.abs(z)/Math.SQRT2)*100)+"%)":"–")+r("Expectancy",f2(sum(a.map(t=>t.p||0))/n)+" Pips / "+eur(m.ex))+
+    r("AHPR ≈",k?pc(s1/k*100):"–")+r("GHPR ≈",k?pc((Math.exp(l1/k)-1)*100):"–");
+  return`<div>${c1}</div><div>${c2}</div><div>${c3}</div>`+(cc.length&&cc.length<n?'<div class="note" style="grid-column:1/-1">* Comisiones: sólo de las operaciones importadas desde el JSON de la API.</div>':"")}
+let gKind="growth";
+function drawG(a,m){const cap=refv("deposit")||0,days={};for(const t of a){const q=new Date(t.c).toISOString().slice(0,10);days[q]=(days[q]||0)+t.n}
+  const ks=Object.keys(days).sort(),lab=[],pf=[];for(let t=Date.parse(ks[0]);t<=Date.parse(ks[ks.length-1]);t+=DAY){const q=new Date(t).toISOString().slice(0,10);lab.push(q);pf.push(days[q]||0)}
+  let c=0,pk=0;const cum=pf.map(x=>c+=x),gr=cum.map(x=>cap?x/cap*100:x),bl=cum.map(x=>cap+x),dv=cum.map(x=>{pk=Math.max(pk,x);return-(cap?(pk-x)/(cap+pk)*100:(pk-x))});
+  const ch=gKind==="profit"?barChart(lab,pf):lineChart([{y:gKind==="growth"?gr:gKind==="balance"?bl:dv}],{h:260,xl:[lab[0],lab[lab.length-1]],area:gKind==="drawdown"?dv:null});
+  $("eqC").innerHTML='<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">'+[["growth","Growth"],["balance","Balance"],["profit","Profit"],["drawdown","Drawdown"]].map(([k,l])=>`<button class="${k===gKind?"p":"s"}" data-g="${k}">${l}</button>`).join("")+"</div>"+ch+(cap?"":'<div class="note">Indica el capital de referencia (pestaña Conexión) para ver Growth y Drawdown en %.</div>');
+  $("eqC").querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{gKind=b.dataset.g;drawG(a,m)})}
+function renderHist(a){const cap=refv("deposit")||0,lim=renderHist.all?1e9:100,rows=a.slice().sort((x,y)=>y.c-x.c).slice(0,lim),px=v=>v?v.toLocaleString("en-US",{maximumFractionDigits:2}):"–";
+  $("hist").innerHTML="<table><thead><tr><th>Ticket</th><th>Magic</th><th>Open Date</th><th>Close Date</th><th>Symbol</th><th>Action</th><th>Open</th><th>Close</th><th>Pips</th><th>Profit</th><th>Duration</th><th>Gain</th></tr></thead><tbody>"+
+  rows.map(t=>{const b=cap+sum(trades.filter(u=>u.c<t.o).map(u=>u.n)),g=cap&&b>0?t.n/b*100:NaN;return`<tr><td>${esc(t.tk||"–")}</td><td>${esc(t.g===""||t.g==null?"–":t.g)}</td><td>${fdt(t.o)}</td><td>${fdt(t.c)}</td><td>${esc(t.s)}</td><td>${t.a>0?"Buy":"Sell"}</td><td>${px(t.op)}</td><td>${px(t.cp)}</td><td class="${cs(t.p)}">${f2(t.p||0)}</td><td class="${cs(t.n)}">${f2(t.n)}</td><td>${fdur((t.c-t.o)/36e5)}</td><td class="${cs(g)}">${isFinite(g)?f2(g)+"%":"–"}</td></tr>`}).join("")+"</tbody></table>"+
+  (a.length>100&&!renderHist.all?`<div style="margin-top:8px"><button class="s" id="histAll">Mostrar las ${a.length}</button></div>`:"");
+  const b=$("histAll");if(b)b.onclick=()=>{renderHist.all=true;renderHist(a)}}
+const BTK=[["wr","Win rate %"],["pf","Profit factor"],["ex","Expectancy"],["po","Payoff"],["aw","Avg win"],["al","Avg loss"],["mdd","Max DD"],["mddp","Max DD % capital"],["mc","Pérdidas seguidas máx."],["tw","Trades/semana"],["dur","Duración media (h)"]];
+function renderDet(){
+  setSpan();const g=groups(),names=Object.keys(g).sort();
+  $("selS").innerHTML='<option value="__all">▶ Cuenta completa</option>'+names.map(n=>`<option ${n===sel?"selected":""} value="${esc(n)}">${esc(n)}</option>`).join("");
+  if(!sel||(sel!=="__all"&&!g[sel]))sel=names[0]||"__all";$("selS").value=sel;
+  $("selS").onchange=()=>{sel=$("selS").value;renderDet()};
+  const a=sel==="__all"?trades:g[sel],m=metrics(a);
+  if(!m){$("detK").innerHTML="";$("eqC").innerHTML="";$("monC").innerHTML="";$("btT").innerHTML="";return}
+  const K=[["Trades",m.n],["Beneficio neto",f2(m.tot),cs(m.tot)],["Win rate",f2(m.wr)+"%"],["Profit factor",f2(m.pf)],["Expectancy",f2(m.ex),cs(m.ex)],["Avg win",f2(m.aw),"up"],["Avg loss",f2(m.al),"dn"],
+    ["Payoff",f2(m.po)],["Max DD",f2(m.mdd)],["Recovery factor",f2(m.rf)],["Pérdidas seguidas",m.mc],["Trades/semana",f2(m.tw)],["Mejor trade",f2(m.best),"up"],["Peor trade",f2(m.worst),"dn"],
+    ["Pips netos",f2(m.pips)],["Duración media (h)",f2(m.dur)],["Longs / Shorts",m.lg+" / "+m.sh],["Sharpe diario",f2(m.sh2)]];
+  $("detK").innerHTML=kpis(m);$("mfx").innerHTML=mfxPanel(a,m);renderHist(a);
+  drawG(a,m);
+  const mo={};for(const t of a){const d=new Date(t.c).toISOString().slice(0,7);mo[d]=(mo[d]||0)+t.n}
+  const ks=Object.keys(mo).sort();$("monC").innerHTML=barChart(ks,ks.map(k=>mo[k]));
+  const b=bt[sel]||{};
+  $("btT").innerHTML="<table><thead><tr><th>Métrica</th><th>Forward</th><th>Backtest</th><th>Δ %</th></tr></thead><tbody>"+BTK.map(([k,l])=>{
+    const fw=m[k],v=b[k],d=(v!=null&&v!==""&&+v!==0&&isFinite(fw))?(fw-v)/Math.abs(v)*100:null;
+    return`<tr><td>${l}</td><td>${f2(fw)}</td><td><input type="number" step="any" data-k="${k}" value="${v??""}"></td><td class="${d==null?"":cs(["mdd","mddp","mc"].includes(k)?-d:d)}">${d==null?"–":(d>0?"+":"")+f2(d)+"%"}</td></tr>`}).join("")+"</tbody></table>";
+  $("btT").querySelectorAll("input").forEach(i=>i.onchange=()=>{(bt[sel]=bt[sel]||{})[i.dataset.k]=i.value===""?null:+i.value;queueSave();renderDet()});
+}
+loadAll_local_first();
+</script>
+</body>
+</html>
