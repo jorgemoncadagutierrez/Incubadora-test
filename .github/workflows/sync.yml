@@ -1,0 +1,40 @@
+name: sync
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install cryptography==43.0.3
+      - run: python cloud_sync.py
+        env:
+          MFX_EMAIL: ${{ secrets.MFX_EMAIL }}
+          MFX_PASSWORD: ${{ secrets.MFX_PASSWORD }}
+          DASH_KEY: ${{ secrets.DASH_KEY }}
+          MFX_BACKFILL: ${{ secrets.MFX_BACKFILL }}
+          MFX_ACCOUNT: ${{ secrets.MFX_ACCOUNT }}
+      - name: save encrypted data
+        run: |
+          git config user.name sync
+          git config user.email sync@users.noreply.github.com
+          if [ -n "$(git status --porcelain data.enc)" ]; then git add data.enc && git commit -m sync && git push; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
